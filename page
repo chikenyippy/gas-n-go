@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Loyalty Program</title>
+</head>
+<body>
+<h2>Discord Loyalty Signup</h2>
+<button id="loginBtn">Login with Discord</button>
+<div id="formDiv" style="display:none;">
+  <p id="userInfo"></p>
+  <input id="name" placeholder="Enter your name">
+  <button onclick="submitForm()">Submit</button>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "YOUR_FIREBASE_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const clientId = "YOUR_DISCORD_CLIENT_ID";
+const redirectUri = window.location.href.split('#')[0];
+const discordAuthUrl = `https://discord.com/api/oauth2/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=identify`;
+
+document.getElementById('loginBtn').onclick = () => {
+  window.location.href = discordAuthUrl;
+};
+
+// Check if Discord returned an access token
+const hash = window.location.hash;
+if (hash.includes("access_token")) {
+  const params = new URLSearchParams(hash.replace('#','?'));
+  const token = params.get("access_token");
+  
+  fetch("https://discord.com/api/users/@me", {
+    headers: { Authorization: `Bearer ${token}` }
+  })
+  .then(res => res.json())
+  .then(user => {
+    document.getElementById("loginBtn").style.display = "none";
+    document.getElementById("formDiv").style.display = "block";
+    document.getElementById("userInfo").innerText = `Logged in as ${user.username}#${user.discriminator}`;
+  });
+}
+
+window.submitForm = async () => {
+  const name = document.getElementById("name").value;
+  await addDoc(collection(db, "loyaltyApplicants"), {
+    discordName: document.getElementById("userInfo").innerText,
+    name: name,
+    time: Date.now()
+  });
+  alert("Application submitted!");
+};
+</script>
+</body>
+</html>
